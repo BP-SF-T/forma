@@ -1,4 +1,4 @@
-import { START, WEEKS, EX, DAYS, WARMUP, STRETCH, iso, parse, weekOf, exercise, canLevelUp } from './logic.js';
+import { START, WEEKS, EX, DAYS, WARMUP, STRETCH, iso, parse, weekOf, exercise, canLevelUp, videoUrl } from './logic.js';
 import { state, save, putPhoto, delPhoto, photos, exportAll, importAll } from './store.js';
 import { analyzePhoto, analyzeVideo, JOINTS } from './analyze.js';
 
@@ -14,6 +14,7 @@ const row = (...k) => h('div', { className: 'row' }, ...k);
 const btn = (text, onclick, primary) => h('button', { type: 'button', textContent: text, onclick, className: primary ? 'p' : '' });
 const num = (value, label) => h('input', { type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: value ?? '', 'aria-label': label, placeholder: label });
 const field = (label, el) => h('label', {}, label, el);
+const video = name => h('a', { href: videoUrl(name), target: '_blank', rel: 'noopener', textContent: '▶ Відео', 'aria-label': `Відео: ${name}` });
 const fmt = s => parse(s).toLocaleDateString('uk-UA', { weekday: 'short', day: 'numeric', month: 'short' });
 const table = (head, rows) => h('table', {}, h('tr', {}, head.map(x => h('th', {}, x))), rows.map(r => h('tr', {}, r.map(x => h('td', {}, x)))));
 const today = () => iso(new Date());
@@ -54,6 +55,7 @@ function exerciseCard(id) {
     h('h2', {}, x.name),
     h('div', {}, `${x.sets} × ${x.target} ${x.unit}`),
     h('small', {}, x.how),
+    h('div', {}, video(x.name)),
     row(inputs),
     row(btn(log ? 'Записано ✓ (оновити)' : 'Записати', () => {
       const reps = inputs.map(i => (i.value === '' ? x.target : +i.value)); // порожнє поле = виконано ціль
@@ -67,10 +69,10 @@ function exerciseCard(id) {
   );
 }
 
-const check = (key, text) => {
+const check = (key, text, withVideo) => {
   const box = h('input', { type: 'checkbox', checked: !!state.done[day]?.[key] });
   box.onchange = () => { (state.done[day] ||= {})[key] = box.checked; save(); };
-  return h('div', {}, h('label', {}, box, text));
+  return h('div', {}, h('label', {}, box, text), withVideo && [' ', video(text)]);
 };
 
 function todayView() {
@@ -96,13 +98,13 @@ function todayView() {
     ...head,
     h('h2', {}, `${plan[0]} · ≈30 хв`),
     week <= 2 && card(h('small', {}, 'Перші 2 тижні легко: залишай 3–4 повтори в запасі. Біль у грудях, запаморочення чи незвична задишка — зупинись і звернись до лікаря.')),
-    card(h('h2', {}, 'Розминка'), WARMUP.map((t, i) => check('w' + i, t))),
+    card(h('h2', {}, 'Розминка'), WARMUP.map((t, i) => check('w' + i, t, true))),
     card(h('small', {}, 'Видих на зусиллі, не затримуй дихання. Між підходами 60–90 с.')),
     ...plan[1].map(exerciseCard),
     card(h('h2', {}, 'Свої вправи на цей день тижня'),
       custom.map((t, i) => row(check('c' + t, t), btn('Прибрати', () => { custom.splice(i, 1); commit(); }))),
       row(extra, btn('Додати', () => { if (extra.value.trim()) { state.custom[wd] = [...custom, extra.value.trim()]; commit(); } }))),
-    card(h('h2', {}, 'Розтяжка'), plan[2].flatMap(k => STRETCH[k].map((t, i) => check(k + i, t)))),
+    card(h('h2', {}, 'Розтяжка'), plan[2].flatMap(k => STRETCH[k].map((t, i) => check(k + i, t, true)))),
     bonus, food,
   ];
 }
