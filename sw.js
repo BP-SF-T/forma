@@ -1,12 +1,20 @@
 // Офлайн: спершу мережа (щоб оновлення доходили), без неї — кеш. Бібліотека аналізу кешується після першого разу.
-const CACHE = 'forma-v1';
+const CACHE = 'forma-v2';
 const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'store.js', 'analyze.js', 'manifest.webmanifest', 'icon.svg'];
 
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  // reload: не брати стару копію з HTTP-кешу браузера
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
+});
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())
+));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const cdn = /cdn\.jsdelivr\.net|storage\.googleapis\.com/.test(e.request.url);
-  const net = () => fetch(e.request).then(r => {
+  // no-cache: щоразу перевіряти на сервері, чи файл змінився
+  const net = () => fetch(e.request, cdn ? {} : { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }
     return r;
   });
