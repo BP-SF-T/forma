@@ -1,6 +1,6 @@
 // Офлайн: спершу мережа (щоб оновлення доходили), без неї — кеш. Бібліотека аналізу кешується після першого разу.
-const CACHE = 'forma-v2';
-const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'store.js', 'analyze.js', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'forma-v3';
+const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'data.js', 'sync.js', 'videos.js', 'qr.js', 'analyze.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -13,6 +13,8 @@ self.addEventListener('activate', e => e.waitUntil(
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const cdn = /cdn\.jsdelivr\.net|storage\.googleapis\.com/.test(e.request.url);
+  // записи з GitHub та інші чужі сайти не чіпаємо й не кешуємо
+  if (!cdn && new URL(e.request.url).origin !== location.origin) return;
   // no-cache: щоразу перевіряти на сервері, чи файл змінився
   const net = () => fetch(e.request, cdn ? {} : { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }
