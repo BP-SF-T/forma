@@ -48,12 +48,27 @@ button.v{color:var(--good);border-color:var(--good)}
 .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}@media(min-width:560px){.slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .slot{position:relative;border:1px dashed var(--good);border-radius:12px;padding:14px;min-height:76px;display:grid;align-content:center;cursor:pointer}.slot span{color:var(--good);font-size:14px}.slot.has{border-style:solid;background:var(--fill)}.slot:focus-within{outline:3px solid var(--y)}.hide{position:absolute;inset:0;opacity:0;pointer-events:none}
 .wide input{width:100%!important}.steps{margin:0;padding-left:22px;display:grid;gap:8px}a.go{background:var(--go);color:var(--goink);border-radius:10px;padding:8px 14px;text-decoration:none;font-weight:500;justify-self:start}.more>button{justify-self:start}.qr{display:grid;gap:16px;align-items:center}@media(min-width:620px){.qr{grid-template-columns:minmax(0,300px) minmax(0,1fr)}}.cam{width:100%;max-height:55vh;border-radius:12px;background:#000;object-fit:cover;margin-block:12px;display:block}
+.start{width:100%;min-height:60px;background:var(--y);color:#13211a;border:0;font-size:19px;font-weight:600;margin-bottom:14px}@media(min-width:860px){.start{max-width:420px}}
+
 dialog{width:min(760px,100vw - 16px);max-width:none;border:0;border-radius:16px;padding:14px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;display:block;margin-block:12px;max-height:70vh}
 input[type=file]{width:100%!important}
+#workout{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;padding:0;margin:0}
+#workout[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.w-top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 0}.w-top span{flex:1;text-align:center;font-weight:600}.w-top button{min-width:52px;min-height:48px}
+#workout .bar{background:var(--line);margin:10px 16px;height:6px}#workout .bar i{background:var(--good)}
+.w-main{overflow-y:auto;padding:0 16px 16px;display:grid;align-content:start;gap:14px;width:100%;max-width:1040px;margin-inline:auto}
+.w-video[hidden]{display:none}.w-video iframe{margin:0;max-height:38dvh}.w-video p{background:var(--fill);border-radius:10px;padding:20px;text-align:center}
+.w-main:has(.w-video[hidden]){align-content:center}
+.w-body{display:grid;gap:12px;text-align:center;justify-items:center;align-content:start}.w-body h2{font-size:24px;margin:0}.w-num{font-size:72px;font-variant-numeric:tabular-nums}
+.w-step{display:flex;align-items:center;justify-content:center;gap:20px;width:100%}.w-step>div{min-width:130px}.w-step button{width:68px;height:68px;font-size:32px;padding:0}
+.dots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.dots span{border:1px solid var(--line);border-radius:10px;padding:6px 12px;color:var(--soft)}.dots .full{background:var(--fill);color:var(--good);border-color:var(--good);font-weight:600}.dots .cur{border:2px solid var(--ink);color:var(--ink)}
+.w-foot{padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}.w-foot button{display:block;width:100%;max-width:560px;margin:auto;min-height:68px;font-size:21px;font-weight:600}
+@media(min-width:860px),(orientation:landscape) and (max-height:500px){.w-main{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:32px;align-items:center}.w-main:has(.w-video[hidden]){grid-template-columns:1fr}.w-video iframe{max-height:none}}
+@media(max-height:500px){.w-num{font-size:44px}.w-foot button{min-height:48px}}
 #toast{position:fixed;inset:auto 16px 84px;z-index:4;margin:auto;max-width:460px;display:grid;gap:8px}
 #toast div{background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 #toast button{background:none;border-color:currentColor}
 </style></head>
 <body><main id="app"><div class="band"><div class="wrap"><h1>Форма</h1><p>Завантажую записи…</p></div></div></main>
-<nav id="nav" aria-label="Розділи"></nav><dialog id="player" aria-label="Відео"></dialog><div id="toast" aria-live="polite"></div>
+<nav id="nav" aria-label="Розділи"></nav><dialog id="player" aria-label="Відео"></dialog><dialog id="workout" aria-label="Тренування"></dialog><div id="toast" aria-live="polite"></div>
 <script type="module" src="app.js"></script></body></html>

@@ -4,6 +4,7 @@ import { connect, connectByCode, disconnect, connected, linkCode, TOKEN_URL } fr
 import { analyzePhoto, analyzeVideo, JOINTS } from './analyze.js';
 import { VIDEO } from './videos.js';
 import qrcode from './qr.js';
+import { openWorkout, refresh, steps } from './workout.js';
 
 const app = document.getElementById('app'), nav = document.getElementById('nav'), toastBox = document.getElementById('toast');
 const today = () => iso(new Date());
@@ -179,6 +180,11 @@ function exItem(d, { key: id, x, log }) {
           over({ level, ...(sets !== x.sets && { sets }), target: level !== x.level && target === x.target ? 0 : target });
         }))));
 }
+function startBtn(d, info) {
+  if (!info.title || d > today()) return null;
+  const all = steps(info), n = all.filter(s => s.ok).length;
+  return n < all.length && btn('start', n ? `Продовжити тренування, ${n} з ${all.length}` : 'Почати тренування', () => openWorkout({ h, div, btn, dayInfo, plan, render }, d), 'start');
+}
 function todayView() {
   const d = ui.day, info = dayInfo(d), week = weekOf(d), wd = parse(d).getDay();
   const all = [...info.items.map(i => i.ok), ...FOOD.map(([k]) => !!info.done[k])], n = all.filter(Boolean).length, left = all.length - n;
@@ -197,6 +203,7 @@ function todayView() {
     band(date(d, { weekday: 'long', day: 'numeric', month: 'long' }), `${week > WEEKS ? '16 тижнів пройдено' : `Тиждень ${Math.max(1, week)} з ${WEEKS}`} · ${info.title || 'відпочинок'}`,
       div('count', h('span', { className: 'big' }, `${n} з ${all.length}`), h('span', {}, left ? `лишилось ${left} ${plural(left, 'справа', 'справи', 'справ')}` : 'усе зроблено')),
       div('bar', h('i', { style: `width:${n / all.length * 100}%` })),
+      startBtn(d, info),
       div('week', days.map(x => { const s = dayInfo(x).state; return btn('d-' + x, [date(x, { weekday: 'short' }), h('b', {}, mark[s] || String(parse(x).getDate()))], () => { ui.day = x; render(); }, `${s === 'full' ? 'full' : ''}${x === d ? ' on' : ''}`, { 'aria-label': `${date(x)}: ${word[s]}`, 'aria-pressed': String(x === d) }); })),
       h('div', { className: 'row', style: 'margin-top:10px' }, btn('prev', '← Тиждень', () => move(-7), 't', { style: 'color:#dcebe2' }), d !== today() && btn('now', 'Сьогодні', () => { ui.day = today(); render(); }, 't', { style: 'color:var(--y)' }), btn('next', 'Тиждень →', () => move(7), 't', { style: 'color:#dcebe2' }))),
     div('wrap cols',
@@ -471,7 +478,7 @@ function render() {
 // оновлення з іншого пристрою не перебиває введення
 const typing = () => app.contains(document.activeElement) && document.activeElement.matches('input:not([type=checkbox]):not([type=file]),select');
 let frame;
-const changed = () => { if (typing()) { pending = true; return; } cancelAnimationFrame(frame); frame = requestAnimationFrame(render); };
+const changed = () => { refresh(); if (typing()) { pending = true; return; } cancelAnimationFrame(frame); frame = requestAnimationFrame(render); };
 app.addEventListener('focusout', () => setTimeout(() => pending && !typing() && render(), 250));
 let seen = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && seen !== today()) { if (ui.day === seen) ui.day = today(); seen = today(); changed(); } });
