@@ -131,7 +131,7 @@ function rest() {
 const go = (tab, day) => { ui.tab = tab; if (day) ui.day = day; render(); scrollTo(0, 0); };
 const clock = t => new Date(t).toTimeString().slice(0, 5);
 function syncText() {
-  if (!status.on) return 'Записи лише на цьому пристрої. Увімкнути синхронізацію';
+  if (!status.on) return 'Лише на цьому пристрої. Підключити телефон і ПК';
   if (status.kind === 'offline' || status.kind === 'limit') return 'Збережено тут, відправлю, щойно з’явиться зв’язок';
   if (status.error) return 'Синхронізація зупинилась. Що робити';
   if (status.at && !unsent()) return `Синхронізовано о ${clock(status.at)}`;
@@ -331,52 +331,114 @@ function journalView() {
       h('div', {}, journal('habit', 'Звичка', [['Результат', ['Був потяг, втримався', 'Зрив']], ['Тригер', ['Нудьга', 'Перед сном', 'Стрес / сум', 'Самотність', 'Контент у телефоні', 'Інше']]], 'Бачиш тільки ти.'),
         div('note', h('b', {}, `Спокійних днів: ${last.filter(d => !slips.has(d)).length} з останніх ${last.length}`), h('span', {}, 'Зрив не скасовує прогрес. Потяг минає: 10 хвилин на віджимання, душ або вихід із кімнати. Якщо не відпускає, поговори з психологом.'))))];
 }
-let importNote = '', linkNote = '', busy = false;
-const secret = (id, label) => h('label', { className: 'f' }, label, h('input', { id, type: 'password', autocomplete: 'off', style: 'width:260px' }));
+let importNote = '', linkNote = '', busy = false, linked = null;
+const SITE = 'https://bp-sf-t.github.io/forma/';
+const phone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+// пароль видно одразу: так менше помилок і його легко переписати
+const passField = (id, label) => h('label', { className: 'f wide' }, label, h('input', { id, type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: false }));
+const field = id => document.getElementById(id).value.trim();
 async function link(fn) {
   if (busy) return; busy = true;
   const say = t => { linkNote = t; const el = document.getElementById('link-note'); if (el) el.textContent = t; };
   say('Підключаю, це кілька секунд…');
-  try { await fn(); status.on = true; clear('k-code'); say(''); toast('Підключено. Записи цього пристрою додаються до спільних.'); document.activeElement?.blur(); busy = false; render(); await syncNow(); }
-  catch (e) { say(`Не вийшло: ${e.message}.`); }
+  try {
+    await fn(); document.activeElement?.blur(); status.on = true; clear('k-code'); linkNote = ''; linked = { wait: true }; render();
+    await syncNow(); linked = {}; render(); scrollTo(0, 0);
+  } catch (e) { say(`Не вийшло: ${e.message}.`); }
   busy = false;
 }
-const step = (t, ...k) => h('li', { style: 'padding-bottom:14px' }, h('b', {}, t), h('div', {}, ...k));
-const ext = (href, t) => h('a', { href, target: '_blank', rel: 'noopener' }, t);
-function syncView() {
-  if (!connected()) return h('section', {}, h('h2', {}, 'Увімкнути синхронізацію'),
-    h('p', { className: 'soft', style: 'padding-bottom:12px' }, 'Записи шифруються твоїм паролем на пристрої й лише тоді йдуть у твій приватний репозиторій. Без пароля їх не прочитає ніхто, навіть GitHub.'),
-    h('p', { id: 'link-note', 'aria-live': 'polite', className: 'bad' }, linkNote),
-    h('div', { className: 'row', style: 'margin-bottom:12px' }, btn('mode-new', 'Перший пристрій', () => { ui.open.second = false; render(); }, ui.open.second ? '' : 'p'), btn('mode-2', 'Другий пристрій', () => { ui.open.second = true; render(); }, ui.open.second ? 'p' : '')),
-    ui.open.second ? h('div', { className: 'more' }, h('p', {}, 'На першому пристрої відкрий «Дані»: там буде QR-код і код для копіювання.'),
-      input('k-code', 'Код підключення', { inputMode: 'text', style: 'width:260px' }), secret('k-pass2', 'Той самий пароль'),
-      h('div', {}, btn('k-go2', 'Підключити', () => link(() => connectByCode(val('k-code'), document.getElementById('k-pass2').value)), 'p')))
-    : h('ol', { className: 'more', style: 'padding-left:34px;margin:0' },
-      step('Створи приватний репозиторій', ext('https://github.com/new?owner=BP-SF-T&name=forma-data&visibility=private', 'Відкрити GitHub'), h('p', {}, 'Назва має бути forma-data, доступ Private. Увімкни «Add README» і натисни «Create repository».')),
-      step('Створи ключ лише для нього', ext(TOKEN_URL, 'Відкрити сторінку ключа'), h('p', {}, 'Expiration: до травня 2027. Repository access: «Only select repositories», вибери forma-data. У Permissions має бути Contents: Read and write. Натисни «Generate token» і скопіюй ключ.')),
-      step('Встав ключ і придумай пароль', h('p', { style: 'padding-bottom:8px' }, 'Від 10 символів. Запиши його: відновити пароль не можна.'), secret('k-token', 'Ключ GitHub'), secret('k-pass', 'Пароль'), secret('k-again', 'Пароль ще раз'),
-        h('div', { style: 'margin-top:12px' }, btn('k-go', 'Увімкнути', () => {
-          const g = id => document.getElementById(id).value, t = g('k-token').trim(), p = g('k-pass');
-          if (!/^(github_pat_|ghp_)\w+$/.test(t)) return toast('Ключ має починатися з github_pat_.');
-          if (p.length < 10) return toast('Пароль має бути від 10 символів.');
-          if (p !== g('k-again')) return toast('Паролі не збігаються.');
-          link(() => connect(t, p, true));
-        }, 'p')))));
-  const url = `https://bp-sf-t.github.io/forma/#c=${linkCode()}`;
-  const qr = () => {
-    const q = qrcode(0, 'L'); q.addData(url); q.make(); const n = q.getModuleCount(), NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path'); let d = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
-    svg.setAttribute('viewBox', `0 0 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR-код підключення'); svg.style.cssText = 'background:#fff;max-width:300px'; path.setAttribute('d', d); path.setAttribute('fill', '#000'); svg.append(path); return svg;
+const ext = (href, t) => h('a', { href, target: '_blank', rel: 'noopener', className: 'go' }, t);
+const copyBtn = (id, text, value, said) => btn(id, text, async () => { try { await navigator.clipboard.writeText(value); toast(said); } catch { toast('Не вдалося скопіювати.'); } });
+
+// ---------- сканер QR просто в застосунку (для сайту, відкритого з іконки) ----------
+async function scan() {
+  let stream, live = true;
+  const note = h('p', { 'aria-live': 'polite' }, 'Наведи камеру на QR-код на екрані ПК.'), cam = h('video', { muted: true, playsInline: true, className: 'cam' });
+  cam.setAttribute('playsinline', '');
+  const stop = () => { live = false; stream?.getTracks().forEach(t => t.stop()); };
+  const { default: jsQR } = await import('./jsqr.js');
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const read = (src, w, h0) => {
+    const k = Math.min(1, 900 / Math.max(w, h0)); canvas.width = w * k; canvas.height = h0 * k; ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+    const hit = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+    if (!hit?.data) return false;
+    if (!hit.data.includes('#c=')) { note.textContent = 'Це інший QR-код. Потрібен той, що у «Формі» на ПК, вкладка «Дані».'; return false; }
+    ui.drafts['k-code'] = hit.data.split('#c=')[1]; player.close(); render(); document.getElementById('k-pass2')?.focus(); return true;
   };
-  return h('section', {}, h('h2', {}, 'Синхронізація увімкнена'),
-    status.error && h('p', { className: 'bad' }, `Зупинилась: ${status.error}.`),
-    status.kind === 'auth' && h('p', {}, 'Створи новий ключ, відключи цей пристрій і ввімкни знову з тим самим паролем. Записи нікуди не зникнуть.'),
-    h('div', { className: 'row' }, btn('sync-now', 'Синхронізувати зараз', () => syncNow(), 'p'), status.at > 0 && h('small', {}, `Останній раз о ${clock(status.at)}`)),
-    div('more', h('h3', {}, 'Підключити телефон чи інший пристрій'), toggle('qr', 'Показати QR-код'), ui.open.qr && qr(),
-      h('p', {}, 'Наведи камеру телефона на QR-код і введи той самий пароль. Якщо відкриваєш сайт з іконки на головному екрані, скопіюй код, відкрий там «Дані», «Другий пристрій» і встав його.'),
-      h('div', {}, btn('copy', 'Скопіювати код', async () => { try { await navigator.clipboard.writeText(url); toast('Скопійовано. Без пароля цей код нічого не відкриє.'); } catch { toast('Не вдалося скопіювати, скористайся QR-кодом.'); } }))),
-    h('div', { style: 'margin-top:12px' }, (() => { const b = del('off', async () => { await disconnect(); status.on = false; Object.assign(status, { error: '', kind: '', at: 0 }); render(); }); b.textContent = 'Відключити цей пристрій'; return b; })()));
+  const shot = h('input', { type: 'file', accept: 'image/*', id: 'qr-shot', onchange: async () => {
+    if (!shot.files[0]) return;
+    try { const im = await createImageBitmap(shot.files[0]); if (!read(im, im.width, im.height)) note.textContent = 'На фото не видно QR-коду. Зніми його ближче й рівно.'; } catch { note.textContent = 'Не вдалося відкрити фото.'; }
+  } });
+  player.replaceChildren(div('head', h('h3', {}, 'Сканувати QR-код'), btn('pl-x', 'Закрити', () => player.close())), cam, note, h('label', { className: 'f' }, 'Або сфотографуй QR-код', shot));
+  player.addEventListener('close', stop, { once: true }); player.showModal();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    if (!live) return stop();
+    cam.srcObject = stream; await cam.play();
+    const loop = () => { if (live && !(cam.videoWidth && read(cam, cam.videoWidth, cam.videoHeight))) setTimeout(loop, 150); };
+    loop();
+  } catch { if (live) { cam.remove(); note.textContent = 'Камера недоступна. Сфотографуй QR-код кнопкою нижче.'; } }
+}
+
+function joinView() {
+  const code = ui.drafts['k-code'];
+  if (code) return h('section', { className: 'more' }, h('h2', {}, 'Лишилось ввести пароль'), h('p', {}, 'Той самий, що ти придумав на ПК.'),
+    passField('k-pass2', 'Пароль'), btn('k-go2', 'Підключити', () => link(() => connectByCode(code, field('k-pass2'))), 'p'),
+    h('p', { id: 'link-note', 'aria-live': 'polite', className: 'bad' }, linkNote), btn('k-back', 'Сканувати інший код', () => { clear('k-code'); linkNote = ''; render(); }, 't'));
+  return h('section', { className: 'more' }, h('h2', {}, 'Підключити цей пристрій до ПК'),
+    h('ol', { className: 'steps' }, h('li', {}, 'На ПК відкрий «Форму», вкладку «Дані». Там буде великий QR-код.'), h('li', {}, 'Тут натисни «Сканувати» й наведи камеру на нього.'), h('li', {}, 'Введи пароль. Усе.')),
+    btn('scan', 'Сканувати QR-код', () => scan().catch(() => toast('Сканер не відкрився. Онови сторінку.')), 'p'),
+    h('p', { className: 'soft' }, 'Замість QR-коду на ПК кроки налаштування? Тоді спершу пройди їх там.'),
+    toggle('paste', 'Вставити код вручну'), ui.open.paste && h('div', { className: 'row' }, input('k-paste', 'Код із ПК', { inputMode: 'text', style: 'width:220px' }), btn('k-use', 'Далі', () => { const c = val('k-paste'); if (c.length < 60) return toast('Код неповний, скопіюй його ще раз.'); ui.drafts['k-code'] = c; clear('k-paste'); render(); })),
+    btn('mode-new', 'Налаштувати з нуля на цьому пристрої', () => { ui.join = false; render(); }, 't'));
+}
+function setupView() {
+  const n = ui.step || 1, next = k => { ui.step = k; linkNote = ''; render(); };
+  const nav2 = (...k) => h('div', { className: 'row' }, ...k, n > 1 && btn('st-back', 'Назад', () => next(n - 1), 't'));
+  const steps = {
+    1: () => [h('h3', {}, 'Створи сховище для записів'), h('p', {}, 'Це твоя закрита папка на GitHub. Її бачиш лише ти.'),
+      h('ol', { className: 'steps' }, h('li', {}, 'Відкрий GitHub кнопкою нижче. Назва forma-data і «Private» уже вписані.'), h('li', {}, 'Увімкни «Add README».'), h('li', {}, 'Натисни зелену кнопку «Create repository».'), h('li', {}, 'Повернись на цю вкладку.')),
+      ext('https://github.com/new?owner=BP-SF-T&name=forma-data&visibility=private', '1. Відкрити GitHub'), nav2(btn('st-next', '2. Створив, далі', () => next(2)))],
+    2: () => [h('h3', {}, 'Створи ключ до цього сховища'), h('p', {}, 'Ключ дозволяє «Формі» зберігати записи саме в цю папку й нікуди більше.'),
+      h('ol', { className: 'steps' }, h('li', {}, 'Відкрий сторінку ключа кнопкою нижче.'), h('li', {}, '«Expiration»: вибери Custom і дату в травні 2027.'), h('li', {}, '«Repository access»: вибери «Only select repositories», а в списку forma-data.'), h('li', {}, 'Перевір, що в «Permissions» є Contents: Read and write.'), h('li', {}, 'Натисни «Generate token» і скопіюй довгий рядок, що починається з github_pat_.')),
+      ext(TOKEN_URL, '1. Відкрити сторінку ключа'), nav2(btn('st-next', '2. Скопіював, далі', () => next(3)))],
+    3: () => [h('h3', {}, 'Встав ключ і придумай пароль'), h('label', { className: 'f wide' }, 'Ключ GitHub', h('input', { id: 'k-token', type: 'password', autocomplete: 'off' })),
+      passField('k-pass', 'Пароль, від 10 символів'), h('p', {}, h('b', {}, 'Запиши пароль.'), ' Його ти введеш на телефоні. Відновити його не можна.'),
+      nav2(btn('k-go', 'Увімкнути', () => {
+        const t = field('k-token'), p = field('k-pass');
+        if (!/^(github_pat_|ghp_)\w+$/.test(t)) return toast('Ключ має починатися з github_pat_. Скопіюй його ще раз.');
+        if (p.length < 10) return toast('Пароль має бути від 10 символів.');
+        link(() => connect(t, p, true));
+      }, 'p'))],
+  };
+  return h('section', { className: 'more' }, h('small', {}, `Крок ${n} з 3`), ...steps[n](), h('p', { id: 'link-note', 'aria-live': 'polite', className: 'bad' }, linkNote),
+    btn('mode-2', 'Уже налаштував на іншому пристрої', () => { ui.join = true; render(); }, 't'));
+}
+function qrSvg(text) {
+  const q = qrcode(0, 'L'); q.addData(text); q.make(); const n = q.getModuleCount(), NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path'); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  svg.setAttribute('viewBox', `0 0 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR-код підключення'); svg.style.cssText = 'background:#fff;max-width:340px;border-radius:12px'; path.setAttribute('d', d); path.setAttribute('fill', '#000'); svg.append(path); return svg;
+}
+function stateBox() {
+  if (linked?.wait) return div('note', h('h2', {}, 'Підключено, переношу записи…'), h('p', {}, 'Не закривай сторінку, це кілька секунд.'));
+  const days = Object.values(S.days).filter(d => Object.keys(d.logs).length || Object.keys(d.done).length).length, rec = S.measures.length + S.tests.length + S.sweets.length + S.habit.length;
+  if (!status.on) return div('note', h('h2', {}, 'Синхронізація вимкнена'), h('p', {}, 'Записи є лише на цьому пристрої, інші їх не бачать.'));
+  if (status.error) return div('note', h('h2', { className: 'bad' }, 'Синхронізація зупинилась'), h('p', {}, `${status.error}.`),
+    status.kind === 'auth' && h('p', {}, 'Відключи цей пристрій унизу, створи новий ключ і ввімкни знову з тим самим паролем. Записи нікуди не зникнуть.'), h('div', {}, btn('sync-now', 'Спробувати ще', () => syncNow(), 'p')));
+  return div('note', h('h2', { className: 'good' }, linked ? '✓ Готово, пристрій підключено' : '✓ Синхронізація увімкнена'),
+    h('p', {}, `Тут і на інших пристроях: днів із відмітками ${days}, замірів і записів ${rec}, фото ${S.photos.length}.`),
+    h('div', { className: 'row' }, linked && btn('done', 'До тренування', () => { linked = null; go('today'); }, 'p'), btn('sync-now', 'Оновити зараз', () => syncNow()), status.at > 0 && h('small', {}, `Останній раз о ${clock(status.at)}`)));
+}
+function syncView() {
+  if (!connected()) return [stateBox(), (ui.join ?? (phone() || !!ui.drafts['k-code'])) ? joinView() : setupView()];
+  const url = `${SITE}#c=${linkCode()}`, show = !phone() || ui.open.qr;
+  return [stateBox(), h('section', { className: 'more' }, h('h2', {}, phone() ? 'Підключити ще один пристрій' : 'Підключити телефон'),
+    phone() && toggle('qr', 'Показати QR-код'),
+    show && [div('qr', qrSvg(url), h('div', {}, h('ol', { className: 'steps' }, h('li', {}, 'Наведи камеру телефона на цей код і відкрий посилання.'), h('li', {}, 'Введи пароль.')),
+      h('p', { style: 'margin-top:14px' }, 'Користуєшся іконкою «Форма» на екрані телефона? Відкрий її, далі «Дані», «Сканувати QR-код».'))),
+      h('p', { className: 'soft' }, 'Без пароля цей код нічого не відкриває.'), toggle('nocam', 'Камера не працює'), ui.open.nocam && h('div', {}, copyBtn('copy', 'Скопіювати код', url, 'Скопійовано. На телефоні: «Дані», «Вставити код вручну».'))]),
+    h('div', {}, (() => { const b = del('off', async () => { await disconnect(); status.on = false; linked = null; Object.assign(status, { error: '', kind: '', at: 0 }); render(); }); b.textContent = 'Відключити цей пристрій'; return b; })())];
 }
 function dataView() {
   const file = h('input', { type: 'file', accept: '.json,application/json', id: 'imp', onchange: async () => {
@@ -385,7 +447,7 @@ function dataView() {
     catch (e) { importNote = `Не вдалося: ${e.message}.`; }
     render();
   } });
-  return [band('Дані', status.on ? 'Записи спільні для всіх підключених пристроїв.' : 'Зараз записи є лише на цьому пристрої.'),
+  return [band('Дані', 'Телефон, ПК і резервна копія.'),
     div('wrap cols', h('div', {}, syncView()),
       h('div', {}, h('section', {}, h('h2', {}, 'Копія у файл'), h('p', { className: 'soft', style: 'padding-bottom:12px' }, 'У файлі всі записи й фото без шифрування, нікому його не надсилай. Відновлення лише додає те, чого немає, і нічого не затирає.'),
         btn('exp', 'Зберегти копію', () => {
@@ -416,7 +478,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && se
 
 // посилання з QR-коду: одразу відкрити підключення й прибрати код з адреси
 if (location.hash.startsWith('#c=')) {
-  ui.tab = 'data'; ui.open.second = true; ui.drafts['k-code'] = location.hash.slice(3);
+  ui.tab = 'data'; ui.join = true; ui.drafts['k-code'] = location.hash.slice(3);
   history.replaceState(null, '', location.pathname);
 }
 start(changed).catch(e => { console.error(e); toast(`Записи не відкрились: ${e.message}.`); render(); });

@@ -91,6 +91,7 @@ export async function connect(token, password, isNew) {
   await kv('readwrite', s => s.put(link, 'link'));
 }
 export async function connectByCode(text, password) {
+  if (link) throw new SyncError('error', 'цей пристрій уже підключено');
   let u; try { u = unb64(text.trim().replace(/^.*#c=/, '').replace(/-/g, '+').replace(/_/g, '/')); if (u.length < 45) throw 0; } catch { throw new SyncError('error', 'код неповний, скопіюй його ще раз'); }
   let token; try { token = dec.decode(await open(await derive(password, u.subarray(0, 16)), u.subarray(16), 'link')); } catch { throw new SyncError('password', 'пароль не підходить до цього коду'); }
   await connect(token, password, false);
