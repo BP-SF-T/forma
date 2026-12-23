@@ -48,7 +48,7 @@ async function tx(mode, fn) {
   return new Promise((res, rej) => { t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error); });
 }
 const okPhoto = p => p && /^\w+$/.test(p.id) && DATE.test(p.date) && String(p.url).startsWith('data:image/');
-const photoMeta = p => ({ date: p.date, view: p.view === 'side' ? 'side' : 'front', ...(isObj(p.metrics) && { metrics: p.metrics }) });
+const photoMeta = p => ({ date: p.date, view: ['left', 'right', 'back', 'side'].includes(p.view) ? p.view : 'front', ...(isObj(p.metrics) && { metrics: p.metrics }) });
 const dbId = id => (/^\d+$/.test(id) ? +id : id);
 
 // ---------- стан ----------
@@ -90,6 +90,7 @@ export async function addPhoto(url, data) {
   put({ [`photos/${id}`]: photoMeta(data) });
 }
 export async function setMetrics(p, metrics) { put({ [`photos/${p.id}`]: photoMeta({ ...p, metrics }) }); }
+export async function setView(p, view) { put({ [`photos/${p.id}`]: photoMeta({ ...p, view }) }); }
 export async function removePhoto(p) { put({ [`photos/${p.id}`]: null }); await tx('readwrite', s => s.delete(dbId(p.id))); urls.delete(p.id); }
 
 // ---------- синхронізація ----------

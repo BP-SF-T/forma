@@ -1,5 +1,5 @@
 import { START, WEEKS, DAYS, WARMUP, STRETCH, iso, parse, weekOf, exercise, canLevelUp, videoUrl } from './logic.js';
-import { S, status, start, patch, add, remove, addPhoto, setMetrics, removePhoto, importFile, exportText, syncNow, pending as unsent } from './data.js';
+import { S, status, start, patch, add, remove, addPhoto, setMetrics, setView, removePhoto, importFile, exportText, syncNow, pending as unsent } from './data.js';
 import { connect, connectByCode, disconnect, connected, linkCode, TOKEN_URL } from './sync.js';
 import { analyzePhoto, analyzeVideo, JOINTS } from './analyze.js';
 import { VIDEO } from './videos.js';
@@ -255,25 +255,33 @@ const readImage = file => new Promise((res, rej) => {
   img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('фото не вдалося відкрити')); };
   img.src = url;
 });
+const VIEW = [['front', 'Спереду'], ['left', 'Лівий бік'], ['right', 'Правий бік'], ['back', 'Ззаду']];
 function photosView() {
-  const file = h('input', { type: 'file', accept: 'image/*', id: 'ph-file', onchange: async () => {
-    if (!file.files[0]) return;
-    const data = { view: val('ph-view'), date: val('ph-date') || today() }, f = file.files[0]; toast('Зберігаю фото…');
-    await act(readImage(f).then(b => addPhoto(b, data)), 'Фото збережено.');
-  } });
-  return h('section', {}, h('h2', {}, 'Фото: було і стало'), h('p', { className: 'soft', style: 'padding-bottom:12px' }, 'Раз на 2 тижні, зранку, на тому самому місці, на повний зріст.'),
-    h('div', { className: 'row' }, select('ph-view', 'Ракурс', [['front', 'Спереду'], ['side', 'Збоку']]), input('ph-date', 'Дата', { type: 'date', value: today() }), h('label', { className: 'f' }, 'Фото', file)),
-    [['front', 'Спереду'], ['side', 'Збоку']].map(([v, t]) => {
+  const day = ui.drafts['ph-date'] || today(), when = input('ph-date', 'Дата фото', { type: 'date', value: today() });
+  when.addEventListener('change', () => { document.activeElement?.blur(); render(); });
+  const slot = ([v, t]) => {
+    const have = S.photos.some(p => p.view === v && p.date === day);
+    const file = h('input', { type: 'file', accept: 'image/*', id: 'ph-' + v, className: 'hide', 'aria-label': `Додати фото: ${t}`, onchange: async () => {
+      if (!file.files[0]) return;
+      const f = file.files[0]; toast('Зберігаю фото…');
+      await act(readImage(f).then(url => addPhoto(url, { view: v, date: day })), `${t}: збережено.`);
+    } });
+    return h('label', { className: have ? 'slot has' : 'slot' }, h('b', {}, t), h('span', {}, have ? '✓ є, додати ще' : '+ Додати'), file);
+  };
+  return h('section', {}, h('h2', {}, 'Фото: було і стало'), h('p', { className: 'soft', style: 'padding-bottom:12px' }, 'Раз на 2 тижні, зранку, на тому самому місці, на повний зріст. Зніми себе з чотирьох боків.'),
+    when, div('slots', VIEW.map(slot)),
+    [...VIEW, ['side', 'Збоку (бік не вказано)']].map(([v, t]) => {
       const ps = S.photos.filter(p => p.view === v); if (!ps.length) return null;
       const pane = (side, def) => {
         const key = `ph-${v}-${side}`, p = ps.find(x => x.id === ui.drafts[key]) || def, s = select(key, side === 'a' ? 'Було' : 'Стало', ps.map(x => [x.id, date(x.date)]), p.id);
         s.addEventListener('change', () => render());
         return h('div', {}, s, p.url ? h('img', { src: p.url, alt: `${t}, ${date(p.date)}` }) : h('p', { className: 'soft' }, 'Фото ще завантажується з іншого пристрою.'),
-          p.metrics && Object.entries(p.metrics).map(([k, x]) => h('div', {}, h('small', {}, `${k}: ${x}`))), p.url && btn(`${key}-an`, p.metrics ? 'Проаналізувати ще раз' : 'Аналіз постави', async e => {
+          p.metrics && Object.entries(p.metrics).map(([k, x]) => h('div', {}, h('small', {}, `${k}: ${x}`))), v === 'side' && h('div', { className: 'row' }, btn(`${key}-l`, 'Це лівий бік', () => { clear(key); act(setView(p, 'left')); }), btn(`${key}-r`, 'Це правий бік', () => { clear(key); act(setView(p, 'right')); })),
+          p.url && v !== 'back' && btn(`${key}-an`, p.metrics ? 'Проаналізувати ще раз' : 'Аналіз постави', async e => {
             e.target.disabled = true; e.target.textContent = 'Аналізую…';
             try {
               const img = new Image(); img.src = p.url; await img.decode();
-              const m = await analyzePhoto(img, v === 'side');
+              const m = await analyzePhoto(img, v !== 'front');
               if (!m) { toast('Не бачу тіло повністю. Зроби фото на повний зріст при хорошому світлі.'); return render(); }
               await act(setMetrics(p, m));
             } catch (x) { toast('Аналіз не вдався. Перший раз потрібен інтернет.'); render(); }

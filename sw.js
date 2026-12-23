@@ -1,5 +1,5 @@
 // Офлайн: спершу мережа (щоб оновлення доходили), без неї — кеш. Бібліотека аналізу кешується після першого разу.
-const CACHE = 'forma-v3';
+const CACHE = 'forma-v4';
 const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'data.js', 'sync.js', 'videos.js', 'qr.js', 'analyze.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
